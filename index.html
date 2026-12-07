@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ogreena 3D Technical Diagram</title>
+<meta name="claude:search" content="An interactive 3D technical diagram of the Ogreena island model: a clean, simplified 3D model sized from a 3D scan. Drag to turn the model, switch between 3D, top and side views, show sizes in millimetres, and tap a numbered part to see what it is made of and what it means. Plain white engineering-drawing style with a parts list.">
+<style>
+/*
+VOICE: plain engineering drawing, calm, no decoration
+IDEA: a printed technical sheet with a title block and parts list
+PICTURE: the real scanned model, turnable, with numbered balloons
+COLOUR and TYPE: white sheet, black ink, one teal for the selected part; Inter
+LAYOUT: viewer left, parts list right; stacks on phones
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#1d1d1d,#eee);--mute:light-dark(#6b6b6b,#a5a5a5);--rule:light-dark(#1d1d1d,#ddd);--soft:light-dark(#f3f3f1,#1c1c1c);--acc:#0f8f8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.sheet{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px)}
+header{border-bottom:2px solid var(--rule);padding-bottom:12px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.05;margin:0;font-weight:750;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;margin-top:22px}
+.view{position:relative;border:1.5px solid var(--rule);background:#fff;aspect-ratio:1/1;max-height:76vh;width:100%;overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.tag{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border:1.6px solid #1d1d1d;border-radius:50%;background:#fff;color:#1d1d1d;font:700 14px/27px Inter,system-ui,sans-serif;text-align:center;cursor:pointer;transition:opacity .2s;padding:0}
+.tag.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.hid{opacity:.4}
+.dim{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:#fff;color:#1d1d1d;font:600 13px/1 Inter,system-ui,sans-serif;padding:3px 6px;border:1px solid #1d1d1d;white-space:nowrap;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:15px;text-align:center;padding:20px}
+.bar{width:220px;height:4px;background:#e5e5e5;margin:10px auto 0}.bar i{display:block;height:100%;width:0;background:#1d1d1d}
+.hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:#777;pointer-events:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button.b{min-height:44px;padding:0 16px;font:600 15px Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1.5px solid var(--rule);cursor:pointer}
+button.b[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h2{font-size:18px;margin:0 0 10px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{border-bottom:2px solid var(--rule);font-size:13px;color:var(--mute);font-weight:600}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--soft)}
+tbody tr.on{background:var(--soft);box-shadow:inset 4px 0 0 var(--acc)}
+.n{width:2.2em;font-weight:700}
+.detail{margin-top:16px;padding:14px 16px;background:var(--soft);min-height:84px}
+.detail b{display:block;font-size:17px;margin-bottom:2px}
+.sizes{margin-top:22px}
+.sizes td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+footer{margin-top:28px;border-top:2px solid var(--rule);padding-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;font-size:13px;color:var(--mute)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.view{max-height:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Ogreena: 3D technical diagram</h1>
+  <span class="sub">Final piece · clean model based on our 3D scan · sizes in mm</span>
+</header>
+
+<div class="grid">
+  <div>
+    <div class="view" id="view">
+      <div class="load" id="load"><div>Loading the 3D model…</div></div>
+      <span class="hint" id="hint">Drag to turn · scroll or pinch to zoom</span>
+    </div>
+    <div class="tools" role="group" aria-label="View">
+      <button class="b" id="v3d" aria-pressed="true">3D</button>
+      <button class="b" id="vtop" aria-pressed="false">Top</button>
+      <button class="b" id="vside" aria-pressed="false">Side</button>
+      <button class="b" id="vdim" aria-pressed="false">Show sizes</button>
+      <button class="b" id="vspin" aria-pressed="false">Spin</button>
+    </div>
+  </div>
+
+  <div>
+    <h2>Parts</h2>
+    <table>
+      <thead><tr><th class="n">#</th><th>Part</th><th>Material</th></tr></thead>
+      <tbody id="parts"></tbody>
+    </table>
+    <div class="detail" id="detail" aria-live="polite"><b>Tap a part</b>Pick a number on the model or a row above to see what it means.</div>
+
+    <div class="sizes">
+      <h2>Sizes</h2>
+      <table><tbody id="sizes"></tbody></table>
+      <p class="note">Scaled so the cardboard base is 250 mm across. The other sizes come from our 3D scan, so they are close but not exact. This model is simplified: the real moss and stones are messier.</p>
+    </div>
+  </div>
+</div>
+
+<footer><span>Ogreena · NuVu · Nick, Penny, Nate, Jordin</span><span>December 2026</span></footer>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const PARTS=[
+ {n:1,name:'Snow globe',mat:'Clear blue sphere',mean:'The sacred water at the center of the island. Everything in Ogreena grows out from it.',p:[0,108,0],free:1},
+ {n:2,name:'8 felt strips',mat:'Teal and green felt',mean:'Equal voices. Every strip is the same length, like every person having the same say in a direct democracy.',p:[49.7,7,120.1],free:1},
+ {n:3,name:'8 gold loops',mat:'Gold ribbon',mean:'Anoula’s gold, looping over the strips and tying the island together, like gifts tie people together.',p:[72.1,40,29.8],free:1},
+ {n:4,name:'Moss',mat:'Green moss',mean:'The land, kept wild on purpose.',p:[95,10,0],free:1},
+ {n:5,name:'White stones',mat:'Small gravel',mean:'The stones Anoula threw that became the islands.',p:[64,11,64],free:1},
+ {n:6,name:'Base',mat:'Cardboard disc, Ø 250',mean:'The island of Ogreena itself, holding every part up.',p:[-47.8,2,115.5],free:1}
+];
+const SIZES=[['Base','Ø 250'],['Across the felt strips','≈ 290'],['Snow globe','Ø ≈ 84'],['Total height','≈ 110']];
+const DIMS=[
+ {a:[-145,4,-150],b:[145,4,-150],t:'≈ 290 across'},
+ {a:[165,0,0],b:[165,108,0],t:'≈ 110 tall'},
+ {a:[-42,122,0],b:[42,122,0],t:'Ø ≈ 84'}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('parts').innerHTML=PARTS.map(p=>`<tr data-n="${p.n}" tabindex="0"><td class="n">${p.n}</td><td>${esc(p.name)}</td><td>${esc(p.mat)}</td></tr>`).join('');
+$('sizes').innerHTML=SIZES.map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td></tr>`).join('');
+
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xffffff);
+const cam=new THREE.PerspectiveCamera(32,1,1,5000);
+const ctl=new OrbitControls(cam,renderer.domElement);
+ctl.enableDamping=true;ctl.target.set(0,45,0);ctl.minDistance=180;ctl.maxDistance=1400;
+cam.position.set(340,265,340);
+
+// ground shadow ring
+const ring=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.ShadowMaterial({opacity:.16}));ring.receiveShadow=true;
+ring.rotation.x=-Math.PI/2;ring.position.y=0;scene.add(ring);
+
+// labels
+const tags=PARTS.map(p=>{const b=document.createElement('button');b.className='tag';b.textContent=p.n;b.setAttribute('aria-label',p.name);b.onclick=()=>pick(p.n,true);view.appendChild(b);return {p,el:b,v:new THREE.Vector3(...p.p)}});
+const dimG=new THREE.Group();dimG.visible=false;scene.add(dimG);
+const dimLab=DIMS.map(d=>{
+  const a=new THREE.Vector3(...d.a),b=new THREE.Vector3(...d.b);
+  dimG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0x1d1d1d})));
+  const dir=b.clone().sub(a).normalize();
+  for(const [pt,s] of [[a,1],[b,-1]]){const c=new THREE.Mesh(new THREE.ConeGeometry(2.4,9,12),new THREE.MeshBasicMaterial({color:0x1d1d1d}));c.position.copy(pt).addScaledVector(dir,s*4.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().multiplyScalar(-s));dimG.add(c)}
+  const el=document.createElement('span');el.className='dim';el.textContent=d.t;el.hidden=true;view.appendChild(el);
+  return {el,v:a.clone().add(b).multiplyScalar(.5)};
+});
+
+let model=null,sel=0;
+function pick(n,fly){
+  sel=n;const p=PARTS.find(x=>x.n===n);
+  for(const t of tags)t.el.classList.toggle('on',t.p.n===n);
+  for(const r of document.querySelectorAll('#parts tr'))r.classList.toggle('on',+r.dataset.n===n);
+  $('detail').innerHTML=`<b>${p.n}. ${esc(p.name)}</b>${esc(p.mean)}`;
+  if(fly){const t=new THREE.Vector3(...p.p),d=t.clone().setY(0);if(d.length()<1)d.set(1,0,1);d.normalize();
+    go(t.clone().add(d.multiplyScalar(330)).add(new THREE.Vector3(0,230,0)),new THREE.Vector3(t.x*.5,40,t.z*.5));setMode(null)}
+}
+for(const r of document.querySelectorAll('#parts tr')){r.onclick=()=>pick(+r.dataset.n,true);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(+r.dataset.n,true)}}}
+
+let anim=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function go(pos,tgt){const p0=cam.position.clone(),t0=ctl.target.clone(),s=performance.now();
+  if(reduce){cam.position.copy(pos);ctl.target.copy(tgt);return}
+  anim=now=>{let k=Math.min(1,(now-s)/700);k=k<.5?2*k*k:1-(-2*k+2)**2/2;cam.position.lerpVectors(p0,pos,k);ctl.target.lerpVectors(t0,tgt,k);if(k>=1)anim=null}}
+function setMode(m){for(const id of['v3d','vtop','vside'])$(id).setAttribute('aria-pressed',String(id===m))}
+$('v3d').onclick=()=>{setMode('v3d');go(new THREE.Vector3(340,265,340),new THREE.Vector3(0,45,0))};
+$('vtop').onclick=()=>{setMode('vtop');go(new THREE.Vector3(0,620,0.01),new THREE.Vector3(0,40,0))};
+$('vside').onclick=()=>{setMode('vside');go(new THREE.Vector3(0,62,700),new THREE.Vector3(0,62,0))};
+$('vdim').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(on));dimG.visible=on;for(const d of dimLab)d.el.hidden=!on};
+$('vspin').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(on));ctl.autoRotate=on;ctl.autoRotateSpeed=1.6};
+ctl.addEventListener('start',()=>{anim=null;setMode(null);$('hint').hidden=true});
+
+// ---- clean model built from simple shapes (sizes in mm) ----
+function buildModel(){
+  const g=new THREE.Group();
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+  const MOSS=[[0,26],[18,25],[38,19],[58,11.5],[85,8.5],[118,6.5],[123,4]];
+  const surf=r=>{if(r>=123)return 3;for(let i=1;i<MOSS.length;i++){if(r<=MOSS[i][0]){const [r0,y0]=MOSS[i-1],[r1,y1]=MOSS[i];return y0+(y1-y0)*(r-r0)/(r1-r0)}}return 3};
+  const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.95,metalness:0},o));
+  const add=(m,cast=true)=>{m.castShadow=cast;m.receiveShadow=true;g.add(m);return m};
+  // 6 base
+  add(new THREE.Mesh(new THREE.CylinderGeometry(125,125,3,96),mat(0xc4a072,{roughness:.9})),true).position.y=1.5;
+  // 4 moss mound
+  const pts=MOSS.map(([r,y])=>new THREE.Vector2(r,y)).concat([new THREE.Vector2(123,3)]);
+  const mg=new THREE.LatheGeometry(pts.reverse(),96);
+  {const p=mg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);if(r>3&&r<120)p.setY(i,p.getY(i)+Math.sin(x*.21)*Math.cos(z*.19)*1.1+Math.sin(x*.07+z*.09)*.8)}mg.computeVertexNormals()}
+  add(new THREE.Mesh(mg,mat(0x3d6a22,{flatShading:true})),false);
+  // moss tufts
+  const tuftG=new THREE.IcosahedronGeometry(3.2,0),tuftM=mat(0x4f7d2a,{flatShading:true});
+  const tufts=new THREE.InstancedMesh(tuftG,tuftM,520);const d=new THREE.Object3D(),col=new THREE.Color();
+  for(let i=0;i<520;i++){const a=rnd()*Math.PI*2,r=8+Math.sqrt(rnd())*112;d.position.set(Math.cos(a)*r,surf(r)+.3,Math.sin(a)*r);const s=.5+rnd()*.8;d.scale.set(s,s*.55,s);d.rotation.set(rnd()*3,rnd()*3,rnd()*3);d.updateMatrix();tufts.setMatrixAt(i,d.matrix);tufts.setColorAt(i,col.setHSL(.24+rnd()*.06,.45+rnd()*.15,.24+rnd()*.12))}
+  tufts.receiveShadow=true;g.add(tufts);
+  // 2 felt strips
+  const N=8,r0=46,r1=145,w0=30,w1=56,T=3.5;
+  for(let i=0;i<N;i++){
+    const th=i*Math.PI*2/N+Math.PI/N;
+    const bg=new THREE.BoxGeometry(1,T,1,1,1,24);const p=bg.attributes.position;
+    for(let k=0;k<p.count;k++){const t=p.getZ(k)+.5,r=r0+(r1-r0)*t,w=w0+(w1-w0)*t;p.setXYZ(k,p.getX(k)*w,p.getY(k)+surf(r)+T/2+.4-(r>123?(r-123)*.05:0),r)}
+    bg.computeVertexNormals();
+    const m=add(new THREE.Mesh(bg,mat(i%2?0x3a8550:0x1d8a7f)));m.rotation.y=Math.PI/2-th;
+  }
+  // 3 gold loops
+  const goldM=mat(0xc59a3a,{roughness:.45,metalness:.55,side:THREE.DoubleSide});
+  for(let i=0;i<N;i++){
+    const th=i*Math.PI*2/N+Math.PI/N,r=78,y=surf(r)+T+.4;
+    const arch=new THREE.Mesh(new THREE.CylinderGeometry(19,19,13,40,1,true,-Math.PI/2,Math.PI),goldM);
+    arch.geometry.rotateX(-Math.PI/2);arch.geometry.scale(1,1.35,1);
+    const holder=new THREE.Group();holder.add(arch);holder.position.set(Math.cos(th)*r,y,Math.sin(th)*r);holder.rotation.y=Math.PI/2-th;
+    arch.castShadow=true;g.add(holder);
+  }
+  // 5 white stones (in the gaps between strips)
+  const stoneG=new THREE.IcosahedronGeometry(2.6,0),stoneM=mat(0xf4f2ec,{flatShading:true,roughness:.7});
+  const stones=new THREE.InstancedMesh(stoneG,stoneM,150);
+  for(let i=0;i<150;i++){const gap=Math.floor(rnd()*N)*Math.PI*2/N,r=48+rnd()*72,a=gap+(rnd()-.5)*(0.5-r/700);d.position.set(Math.cos(a)*r,surf(r)+1.4,Math.sin(a)*r);const s=.7+rnd()*.9;d.scale.set(s,s*(.6+rnd()*.5),s*(.7+rnd()*.5));d.rotation.set(rnd()*3,rnd()*3,rnd()*3);d.updateMatrix();stones.setMatrixAt(i,d.matrix)}
+  stones.castShadow=true;stones.receiveShadow=true;g.add(stones);
+  // 1 snow globe
+  const glass=new THREE.MeshPhysicalMaterial({color:0x57d0de,roughness:.06,metalness:0,transmission:.82,thickness:40,ior:1.35,attenuationColor:new THREE.Color(0x1aa7c0),attenuationDistance:70,clearcoat:1,clearcoatRoughness:.05});
+  const globe=add(new THREE.Mesh(new THREE.SphereGeometry(42,72,48),glass));globe.position.y=66;
+  return g;
+}
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+scene.add(new THREE.HemisphereLight(0xffffff,0xd8d4c8,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(160,320,120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:200,bottom:-200,near:50,far:800});sun.shadow.bias=-.0004;scene.add(sun);
+model=buildModel();scene.add(model);$('load').remove();
+const ray=new THREE.Raycaster(),tmp=new THREE.Vector3();let frame=0,lastCam='';
+function place(el,v,check){tmp.copy(v).project(cam);const w=view.clientWidth,h=view.clientHeight;
+  el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px)`+(el.classList.contains('dim')?' translate(-50%,-50%)':'');
+  el.style.visibility=tmp.z>1?'hidden':'visible';
+  if(check&&model){const d=v.clone().sub(cam.position);const dist=d.length();ray.set(cam.position,d.normalize());ray.far=dist-6;el.classList.toggle('hid',ray.intersectObject(model,true).length>0)}}
+function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(view);size();
+renderer.setAnimationLoop(now=>{
+  if(anim)anim(now);ctl.update();renderer.render(scene,cam);
+  const key=cam.position.toArray().map(x=>x.toFixed(0)).join();const moved=key!==lastCam;lastCam=key;frame++;
+  const check=model&&(moved?frame%12===0:frame%30===0);
+  for(const t of tags)place(t.el,t.v,check&&!t.p.free);
+  if(dimG.visible)for(const d of dimLab)place(d.el,d.v,false);
+});
+}
+</script>
+</body>
+</html>
