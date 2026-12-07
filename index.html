@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ogreena 3D Technical Diagram</title>
-<meta name="claude:search" content="An interactive 3D technical diagram of the Ogreena island model: a clean, simplified 3D model sized from a 3D scan. Drag to turn the model, switch between 3D, top and side views, show sizes in millimetres, and tap a numbered part to see what it is made of and what it means. Plain white engineering-drawing style with a parts list.">
+<meta name="claude:search" content="An interactive 3D technical diagram of the Ogreena island model: the original textured 3D scan plus a clean, simplified model, with a switch between them. Drag to turn the model, switch between 3D, top and side views, show sizes in millimetres, and tap a numbered part to see what it is made of and what it means. Plain white engineering-drawing style with a parts list.">
 <style>
 /*
 VOICE: plain engineering drawing, calm, no decoration
@@ -28,7 +28,7 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.05;margin:0;font-weight:750;le
 .tag.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .tag.hid{opacity:.4}
 .dim{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:#fff;color:#1d1d1d;font:600 13px/1 Inter,system-ui,sans-serif;padding:3px 6px;border:1px solid #1d1d1d;white-space:nowrap;pointer-events:none}
-.load{position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:15px;text-align:center;padding:20px}
+.load[hidden]{display:none}.load{position:absolute;inset:0;background:#fff;z-index:1;display:grid;place-items:center;color:#555;font-size:15px;text-align:center;padding:20px}
 .bar{width:220px;height:4px;background:#e5e5e5;margin:10px auto 0}.bar i{display:block;height:100%;width:0;background:#1d1d1d}
 .hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:#777;pointer-events:none}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -56,14 +56,18 @@ footer{margin-top:28px;border-top:2px solid var(--rule);padding-top:10px;display
 <div class="sheet">
 <header>
   <h1>Ogreena: 3D technical diagram</h1>
-  <span class="sub">Final piece · clean model based on our 3D scan · sizes in mm</span>
+  <span class="sub">Final piece · original 3D scan and a clean model · sizes in mm</span>
 </header>
 
 <div class="grid">
   <div>
     <div class="view" id="view">
-      <div class="load" id="load"><div>Loading the 3D model…</div></div>
+      <div class="load" id="load"><div>Loading the original scan… <span id="pct">0%</span><div class="bar"><i id="barf"></i></div></div></div>
       <span class="hint" id="hint">Drag to turn · scroll or pinch to zoom</span>
+    </div>
+    <div class="tools" role="group" aria-label="Model">
+      <button class="b" id="mscan" aria-pressed="true">Original scan</button>
+      <button class="b" id="mclean" aria-pressed="false">Clean model</button>
     </div>
     <div class="tools" role="group" aria-label="View">
       <button class="b" id="v3d" aria-pressed="true">3D</button>
@@ -85,7 +89,7 @@ footer{margin-top:28px;border-top:2px solid var(--rule);padding-top:10px;display
     <div class="sizes">
       <h2>Sizes</h2>
       <table><tbody id="sizes"></tbody></table>
-      <p class="note">Scaled so the cardboard base is 250 mm across. The other sizes come from our 3D scan, so they are close but not exact. This model is simplified: the real moss and stones are messier.</p>
+      <p class="note" id="note"></p>
     </div>
   </div>
 </div>
@@ -98,26 +102,35 @@ footer{margin-top:28px;border-top:2px solid var(--rule);padding-top:10px;display
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 {
 const PARTS=[
- {n:1,name:'Snow globe',mat:'Clear blue sphere',mean:'The sacred water at the center of the island. Everything in Ogreena grows out from it.',p:[0,108,0],free:1},
- {n:2,name:'8 felt strips',mat:'Teal and green felt',mean:'Equal voices. Every strip is the same length, like every person having the same say in a direct democracy.',p:[49.7,7,120.1],free:1},
- {n:3,name:'8 gold loops',mat:'Gold ribbon',mean:'Anoula’s gold, looping over the strips and tying the island together, like gifts tie people together.',p:[72.1,40,29.8],free:1},
- {n:4,name:'Moss',mat:'Green moss',mean:'The land, kept wild on purpose.',p:[95,10,0],free:1},
- {n:5,name:'White stones',mat:'Small gravel',mean:'The stones Anoula threw that became the islands.',p:[64,11,64],free:1},
- {n:6,name:'Base',mat:'Cardboard disc, Ø 250',mean:'The island of Ogreena itself, holding every part up.',p:[-47.8,2,115.5],free:1}
+ {n:1,name:'Snow globe',mat:'Clear blue sphere',mean:'The sacred water at the center of the island. Everything in Ogreena grows out from it.',p:[0,108,0],free:1,s:[0,126,0],sfree:1},
+ {n:2,name:'8 felt strips',mat:'Teal and green felt',mean:'Equal voices. Every strip is the same length, like every person having the same say in a direct democracy.',p:[49.7,7,120.1],free:1,s:[81.6,36,109.6]},
+ {n:3,name:'8 gold loops',mat:'Gold ribbon',mean:'Anoula’s gold, looping over the strips and tying the island together, like gifts tie people together.',p:[72.1,40,29.8],free:1,s:[-3.1,67.9,66.9]},
+ {n:4,name:'Moss',mat:'Green moss',mean:'The land, kept wild on purpose.',p:[95,10,0],free:1,s:[83.8,50.5,-29.7]},
+ {n:5,name:'White stones',mat:'Small gravel',mean:'The stones Anoula threw that became the islands.',p:[64,11,64],free:1,s:[89.8,42.1,41.4]},
+ {n:6,name:'Base',mat:'Cardboard disc, Ø 250',mean:'The island of Ogreena itself, holding every part up.',p:[-47.8,2,115.5],free:1,s:[-102,19.4,100],sfree:1}
 ];
-const SIZES=[['Base','Ø 250'],['Across the felt strips','≈ 290'],['Snow globe','Ø ≈ 84'],['Total height','≈ 110']];
-const DIMS=[
+const SIZES={clean:[['Base','Ø 250'],['Across the felt strips','≈ 290'],['Snow globe','Ø ≈ 84'],['Total height','≈ 110']],
+ scan:[['Base','Ø 250'],['Across the felt strips','≈ 285'],['Snow globe','Ø ≈ 84'],['Total height','≈ 122']]};
+const NOTE={clean:'Clean model: a simplified version of the real piece, sized from our 3D scan. The real moss and stones are messier. Scaled so the cardboard base is 250 mm across.',
+ scan:'Original scan: the real piece, captured with a phone 3D scan. The scanned base is slightly warped, which makes it read a little taller. Scaled so the cardboard base is 250 mm across.'};
+const DIMS={clean:[
  {a:[-145,4,-150],b:[145,4,-150],t:'≈ 290 across'},
  {a:[165,0,0],b:[165,108,0],t:'≈ 110 tall'},
- {a:[-42,122,0],b:[42,122,0],t:'Ø ≈ 84'}
-];
+ {a:[-42,122,0],b:[42,122,0],t:'Ø ≈ 84'}],
+ scan:[
+ {a:[-143,4,0],b:[143,4,0],t:'≈ 285 across'},
+ {a:[160,0,0],b:[160,122,0],t:'≈ 122 tall'},
+ {a:[-42,140,0],b:[42,140,0],t:'Ø ≈ 84'}]};
+const M=[4.251092,5.817974,-126.795423,0,-5.555597,126.753465,5.629786,0,126.807190,5.358201,4.497346,0,-14.541642,25.624782,11.138669,1];
+let mode='scan';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 $('parts').innerHTML=PARTS.map(p=>`<tr data-n="${p.n}" tabindex="0"><td class="n">${p.n}</td><td>${esc(p.name)}</td><td>${esc(p.mat)}</td></tr>`).join('');
-$('sizes').innerHTML=SIZES.map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td></tr>`).join('');
+const showSizes=()=>{$('sizes').innerHTML=SIZES[mode].map(s=>`<tr><td>${esc(s[0])}</td><td>${esc(s[1])}</td></tr>`).join('');$('note').textContent=NOTE[mode]};showSizes();
 
 const view=$('view');
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -131,28 +144,31 @@ ctl.enableDamping=true;ctl.target.set(0,45,0);ctl.minDistance=180;ctl.maxDistanc
 cam.position.set(340,265,340);
 
 // ground shadow ring
-const ring=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.ShadowMaterial({opacity:.16}));ring.receiveShadow=true;
+const ring=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.ShadowMaterial({opacity:.16,depthWrite:false}));ring.receiveShadow=true;
 ring.rotation.x=-Math.PI/2;ring.position.y=0;scene.add(ring);
 
 // labels
-const tags=PARTS.map(p=>{const b=document.createElement('button');b.className='tag';b.textContent=p.n;b.setAttribute('aria-label',p.name);b.onclick=()=>pick(p.n,true);view.appendChild(b);return {p,el:b,v:new THREE.Vector3(...p.p)}});
-const dimG=new THREE.Group();dimG.visible=false;scene.add(dimG);
-const dimLab=DIMS.map(d=>{
+const tags=PARTS.map(p=>{const b=document.createElement('button');b.className='tag';b.textContent=p.n;b.setAttribute('aria-label',p.name);b.onclick=()=>pick(p.n,true);view.appendChild(b);return {p,el:b,vc:new THREE.Vector3(...p.p),vs:new THREE.Vector3(...p.s)}});
+const anchor=t=>mode==='scan'?t.vs:t.vc,free=t=>mode==='scan'?t.p.sfree:t.p.free;
+let dimsOn=false;const dimSets={};
+for(const k of ['clean','scan']){const dimG=new THREE.Group();dimG.visible=false;scene.add(dimG);
+const dimLab=DIMS[k].map(d=>{
   const a=new THREE.Vector3(...d.a),b=new THREE.Vector3(...d.b);
   dimG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0x1d1d1d})));
   const dir=b.clone().sub(a).normalize();
   for(const [pt,s] of [[a,1],[b,-1]]){const c=new THREE.Mesh(new THREE.ConeGeometry(2.4,9,12),new THREE.MeshBasicMaterial({color:0x1d1d1d}));c.position.copy(pt).addScaledVector(dir,s*4.5);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().multiplyScalar(-s));dimG.add(c)}
   const el=document.createElement('span');el.className='dim';el.textContent=d.t;el.hidden=true;view.appendChild(el);
   return {el,v:a.clone().add(b).multiplyScalar(.5)};
-});
+});dimSets[k]={g:dimG,lab:dimLab}}
+const showDims=()=>{for(const k in dimSets){const on=dimsOn&&k===mode;dimSets[k].g.visible=on;for(const d of dimSets[k].lab)d.el.hidden=!on}};
 
-let model=null,sel=0;
+let sel=0;
 function pick(n,fly){
   sel=n;const p=PARTS.find(x=>x.n===n);
   for(const t of tags)t.el.classList.toggle('on',t.p.n===n);
   for(const r of document.querySelectorAll('#parts tr'))r.classList.toggle('on',+r.dataset.n===n);
   $('detail').innerHTML=`<b>${p.n}. ${esc(p.name)}</b>${esc(p.mean)}`;
-  if(fly){const t=new THREE.Vector3(...p.p),d=t.clone().setY(0);if(d.length()<1)d.set(1,0,1);d.normalize();
+  if(fly){const t=new THREE.Vector3(...(mode==='scan'?p.s:p.p)),d=t.clone().setY(0);if(d.length()<1)d.set(1,0,1);d.normalize();
     go(t.clone().add(d.multiplyScalar(330)).add(new THREE.Vector3(0,230,0)),new THREE.Vector3(t.x*.5,40,t.z*.5));setMode(null)}
 }
 for(const r of document.querySelectorAll('#parts tr')){r.onclick=()=>pick(+r.dataset.n,true);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(+r.dataset.n,true)}}}
@@ -166,7 +182,7 @@ function setMode(m){for(const id of['v3d','vtop','vside'])$(id).setAttribute('ar
 $('v3d').onclick=()=>{setMode('v3d');go(new THREE.Vector3(340,265,340),new THREE.Vector3(0,45,0))};
 $('vtop').onclick=()=>{setMode('vtop');go(new THREE.Vector3(0,620,0.01),new THREE.Vector3(0,40,0))};
 $('vside').onclick=()=>{setMode('vside');go(new THREE.Vector3(0,62,700),new THREE.Vector3(0,62,0))};
-$('vdim').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(on));dimG.visible=on;for(const d of dimLab)d.el.hidden=!on};
+$('vdim').onclick=e=>{dimsOn=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(dimsOn));showDims()};
 $('vspin').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',String(on));ctl.autoRotate=on;ctl.autoRotateSpeed=1.6};
 ctl.addEventListener('start',()=>{anim=null;setMode(null);$('hint').hidden=true});
 
@@ -222,7 +238,28 @@ const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new R
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 scene.add(new THREE.HemisphereLight(0xffffff,0xd8d4c8,1.1));
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(160,320,120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-200,right:200,top:200,bottom:-200,near:50,far:800});sun.shadow.bias=-.0004;scene.add(sun);
-model=buildModel();scene.add(model);$('load').remove();
+const clean=buildModel();scene.add(clean);let scan=null,model=null;
+function setModel(m){mode=m;$('mscan').setAttribute('aria-pressed',String(m==='scan'));$('mclean').setAttribute('aria-pressed',String(m==='clean'));
+  clean.visible=m==='clean';if(scan)scan.visible=m==='scan';model=m==='scan'?scan:clean;
+  $('load').hidden=!(m==='scan'&&!scan);showSizes();showDims();if(sel)pick(sel,false)}
+$('mscan').onclick=()=>setModel('scan');$('mclean').onclick=()=>setModel('clean');
+async function getText(url,onp){const r=await fetch(url);if(!r.ok)throw new Error(r.status);const len=+r.headers.get('Content-Length')||13000000;const rd=r.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(Math.min(got/len,1))}
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer())}
+const texL=new THREE.TextureLoader();
+async function tex(i){const r=await fetch(`tex/m${String(i).padStart(2,'0')}.jpg`);const u=URL.createObjectURL(await r.blob());const t=await texL.loadAsync(u);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+setModel('scan');
+(async()=>{
+  try{
+    const txt=await getText('model.obj',f=>{$('pct').textContent=Math.round(f*90)+'%';$('barf').style.width=f*90+'%'});
+    const obj=new OBJLoader().parse(txt);const cache={},mats=[];
+    obj.traverse(o=>{if(o.isMesh){const ms=Array.isArray(o.material)?o.material:[o.material];o.material=ms.map(m=>{const i=parseInt((m.name.match(/(\d+)$/)||[0,0])[1],10);const mm=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,toneMapped:false});mats.push([mm,i]);return mm});if(o.material.length===1)o.material=o.material[0]}});
+    let done=0;await Promise.all([...new Set(mats.map(x=>x[1]))].map(async i=>{cache[i]=await tex(i);done++;$('pct').textContent=Math.round(90+done/30*10)+'%';$('barf').style.width=(90+done/30*10)+'%'}));
+    for(const [mm,i] of mats){mm.map=cache[i];mm.needsUpdate=true}
+    obj.applyMatrix4(new THREE.Matrix4().fromArray(M));
+    scan=obj;scene.add(obj);setModel(mode);
+  }catch(err){$('load').innerHTML='<div>The original scan could not load. Switch to “Clean model” to see the simplified version.</div>';console.error(err)}
+})();
 const ray=new THREE.Raycaster(),tmp=new THREE.Vector3();let frame=0,lastCam='';
 function place(el,v,check){tmp.copy(v).project(cam);const w=view.clientWidth,h=view.clientHeight;
   el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px)`+(el.classList.contains('dim')?' translate(-50%,-50%)':'');
@@ -234,8 +271,8 @@ renderer.setAnimationLoop(now=>{
   if(anim)anim(now);ctl.update();renderer.render(scene,cam);
   const key=cam.position.toArray().map(x=>x.toFixed(0)).join();const moved=key!==lastCam;lastCam=key;frame++;
   const check=model&&(moved?frame%12===0:frame%30===0);
-  for(const t of tags)place(t.el,t.v,check&&!t.p.free);
-  if(dimG.visible)for(const d of dimLab)place(d.el,d.v,false);
+  for(const t of tags)place(t.el,anchor(t),check&&!free(t));
+  if(dimsOn)for(const d of dimSets[mode].lab)place(d.el,d.v,false);
 });
 }
 </script>
